@@ -1,9 +1,36 @@
 import numpy as np
 import random
 import os
+import re
 import datetime
 import time
 import multiprocessing as mp
+
+
+def load_latest_population(directory, num_parameters):
+    """Load the newest compatible final population, if one exists."""
+    date_pattern = r'final_population_\d{14}.npy'
+    matching_files = sorted(f for f in os.listdir(directory) if re.fullmatch(date_pattern, f))
+
+    if not matching_files:
+        return None
+
+    selected_file = matching_files[-1]  # most recent by timestamp
+    population_file_path = os.path.join(directory, selected_file)
+    candidate = np.load(population_file_path, allow_pickle=False)
+
+    # Populations saved under the older, wider (per-joint) genome are
+    # incompatible with the current two-gene model; start fresh instead of
+    # crashing on the dimension mismatch.
+    if candidate.ndim == 2 and candidate.shape[1] == num_parameters:
+        print("Found saved population:", selected_file, "\nLoading population from file.")
+        return candidate
+
+    width = candidate.shape[1] if candidate.ndim == 2 else "?"
+    print(f"Ignoring {selected_file}: it has {width} genes per candidate "
+          f"but the current model uses {num_parameters}. Starting fresh.")
+    return None
+
 
 def initialize_population(pop_size, num_parameters):
     return np.random.uniform(-10, 10, (pop_size, num_parameters))  # Increased range of initial parameters
@@ -72,18 +99,8 @@ def evolve_population(population, num_generations, objective_function, mutation_
             avg_fitnesses.append(np.mean(fitnesses))
             worst_fitnesses.append(min(fitnesses))
 
-            # Store population history
-            generation_info = [{'parameters': candidate.tolist(), 'fitness': fitness} for candidate, fitness in zip(population, fitnesses)]
+            generation_info, population = next_generation(population, fitnesses, mutation_rate)
             population_history.append(generation_info)
-
-            # Select the best candidates
-            selected = select_candidates(population, fitnesses)
-
-            # Reproduce
-            offspring = reproduce(selected, mutation_rate)
-
-            # Create the new population
-            population = np.array(offspring)
 
             # Live per-generation stats: fitness spread, time, and ETA.
             done = generation + 1
@@ -99,10 +116,25 @@ def evolve_population(population, num_generations, objective_function, mutation_
             pool.close()
             pool.join()
 
-    # Save training artifacts for analysis and future training sessions.
+    save_run(population, population_history, best_fitnesses, avg_fitnesses, worst_fitnesses)
+    return population, best_fitnesses, avg_fitnesses, worst_fitnesses, population_history
+
+
+def next_generation(population, fitnesses, mutation_rate=0.1):
+    """Record the evaluated generation and breed its successors."""
+    history = [
+        {"parameters": candidate.tolist(), "fitness": fitness}
+        for candidate, fitness in zip(population, fitnesses)
+    ]
+    selected = select_candidates(population, fitnesses)
+    return history, np.array(reproduce(selected, mutation_rate))
+
+
+def save_run(population, population_history, best_fitnesses, avg_fitnesses, worst_fitnesses,
+             model_dir='r2d2/evolutionary_algorithm/trained_models'):
+    """Save training artifacts for analysis and future training sessions."""
     # Use a single timestamp so all files from this run share one suffix.
     timestamp = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
-    model_dir = 'r2d2/evolutionary_algorithm/trained_models'
     os.makedirs(model_dir, exist_ok=True)
 
     # Save the full population history (every generation), not just the last one.
@@ -122,7 +154,6 @@ def evolve_population(population, num_generations, objective_function, mutation_
     np.save(os.path.join(model_dir, f'worst_fitnesses_{timestamp}.npy'), np.array(worst_fitnesses))
     print('Final population saved to:', final_population_path)
 
-    return population, best_fitnesses, avg_fitnesses, worst_fitnesses, population_history
 
 def select_candidates(population, fitnesses, num_selected=4):
     """

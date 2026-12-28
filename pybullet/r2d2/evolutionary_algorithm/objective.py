@@ -19,9 +19,25 @@ GENOME_SIZE = 2
 
 # Target the robot should try to reach (placed directly forward of the start).
 TARGET_POSITION = [0, 10, 0]
+START_POSITION = [0, 0, 1]
+EPISODE_STEPS = 6500
 
 
-def apply_wheel_velocities(robot_id, robot_parameters, force=500):
+def setup_arena(client=p):
+    """Build the same world for fitness evaluation and browser simulation."""
+    client.resetSimulation()
+    client.setAdditionalSearchPath(pybullet_data.getDataPath())
+    client.setGravity(0, 0, -9.8)
+    client.loadURDF("plane.urdf")
+    robot = client.loadURDF("r2d2.urdf", START_POSITION)
+    visual = client.createVisualShape(p.GEOM_SPHERE, radius=0.25, rgbaColor=[0, 1, 0, 1])
+    collision = client.createCollisionShape(p.GEOM_SPHERE, radius=0.25)
+    client.createMultiBody(baseMass=0, baseCollisionShapeIndex=collision,
+                           baseVisualShapeIndex=visual, basePosition=TARGET_POSITION)
+    return robot
+
+
+def apply_wheel_velocities(robot_id, robot_parameters, force=500, client=p):
     """Drive R2D2 as a differential-drive base from a two-gene genome.
 
     The genome holds one target velocity per side, ``[left, right]``. Both
@@ -33,14 +49,15 @@ def apply_wheel_velocities(robot_id, robot_parameters, force=500):
         robot_id: PyBullet body id of the loaded robot.
         robot_parameters: two-element vector ``[left_velocity, right_velocity]``.
         force: maximum motor force applied to each wheel joint.
+        client: PyBullet module or a dedicated physics client.
     """
     left_velocity, right_velocity = robot_parameters[0], robot_parameters[1]
     for joint_index in LEFT_WHEEL_JOINT_INDICES:
-        p.setJointMotorControl2(robot_id, joint_index, p.VELOCITY_CONTROL,
-                                targetVelocity=left_velocity, force=force)
+        client.setJointMotorControl2(robot_id, joint_index, p.VELOCITY_CONTROL,
+                                     targetVelocity=left_velocity, force=force)
     for joint_index in RIGHT_WHEEL_JOINT_INDICES:
-        p.setJointMotorControl2(robot_id, joint_index, p.VELOCITY_CONTROL,
-                                targetVelocity=right_velocity, force=force)
+        client.setJointMotorControl2(robot_id, joint_index, p.VELOCITY_CONTROL,
+                                     targetVelocity=right_velocity, force=force)
 
 
 def save_training_data(data, filename):
@@ -84,21 +101,7 @@ def objective_function(robot_parameters):
     if p.getConnectionInfo()['isConnected'] == 0:
         p.connect(p.DIRECT)
 
-    # Reset the simulation
-    p.resetSimulation()
-    p.setAdditionalSearchPath(pybullet_data.getDataPath())  # To load URDF from PyBullet's data path
-    p.setGravity(0, 0, -9.8)
-    
-    # Load the plane
-    p.loadURDF("plane.urdf")
-
-    # Set the robot's initial position above the plane
-    start_position = [0, 0, 1]  # Adjust z value as needed
-    start_orientation = p.getQuaternionFromEuler([0, 0, 0])
-
-    # Load the robot
-    robot_id = p.loadURDF("r2d2.urdf", start_position, start_orientation)
-
+    robot_id = setup_arena()
     apply_wheel_velocities(robot_id, robot_parameters)
 
     # A failed simulation (e.g. the physics server dropped) should score as the
@@ -108,25 +111,11 @@ def objective_function(robot_parameters):
 
     # Run the simulation for a fixed number of steps.
     try:
-        steps = 6500
-
-        # Target the robot should try to reach (directly forward).
-        target_position = TARGET_POSITION
-
-        # Add a small floating red circle at the target position
-        target_visual_shape_id = p.createVisualShape(p.GEOM_SPHERE, radius=0.25, rgbaColor=[0, 1, 0, 1])
-        target_collision_shape_id = p.createCollisionShape(p.GEOM_SPHERE, radius=0.25)
-        p.createMultiBody(baseMass=0, baseCollisionShapeIndex=target_collision_shape_id, baseVisualShapeIndex=target_visual_shape_id, basePosition=target_position)
-        
-        
-        for _ in range(steps):
+        for _ in range(EPISODE_STEPS):
             p.stepSimulation()
 
-        # Code to evaluate the robot's performance goes here...
-        
-        
         robot_position = p.getBasePositionAndOrientation(robot_id)[0]
-        distance_to_target = np.linalg.norm(np.array(target_position) - np.array(robot_position))
+        distance_to_target = np.linalg.norm(np.array(TARGET_POSITION) - np.array(robot_position))
 
     except p.error as e:
         if "Not connected to physics server" in str(e):
