@@ -17,7 +17,16 @@ TRAIN_FLAGS := $(if $(WORKERS),--workers $(WORKERS)) \
                $(if $(GENERATIONS),--generations $(GENERATIONS)) \
                $(if $(POPULATION),--population $(POPULATION))
 
-.PHONY: sim train test lint venv
+PORT ?= 8000
+
+.PHONY: sim web train test lint venv
+
+## web   - browser viewer with local PyBullet physics
+web: web/node_modules/three/build/three.module.min.js
+	PYTHONPATH=$(PYBDIR) $(PY) -m r2d2.browser --port $(PORT)
+
+web/node_modules/three/build/three.module.min.js: web/package.json web/package-lock.json
+	npm ci --prefix web --ignore-scripts --no-audit --no-fund
 
 ## sim   - interactive, keyboard-controlled R2D2 simulation (opens a GUI window)
 sim:

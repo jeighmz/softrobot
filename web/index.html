@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Softrobot · Robot evolution</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script type="importmap">{"imports":{"three":"/three.module.min.js"}}</script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <h1><svg viewBox="0 0 32 34" aria-hidden="true"><path fill="#326af6" d="M16 0 31 8.5 16 17 1 8.5Z"/><path fill="#1549c9" d="M1 11 15 19v15L1 26Z"/><path fill="#6397ff" d="M31 11 17 19v15l14-8Z"/></svg>softrobot</h1>
+    <span class="subtitle">Robot evolution</span>
+    <a id="switch" href="/r2d2">R2D2 ↗</a>
+    <span id="status" role="status">Connecting</span>
+    <time id="time">00:00.0</time>
+    <button id="pause" class="primary" disabled><i data-icon="pause"></i><span>Pause</span></button>
+    <button id="reset" title="Reset simulation" aria-label="Reset simulation" disabled><i data-icon="reset"></i><span>Reset</span></button>
+  </header>
+  <main>
+    <section id="stage" aria-label="3D simulation">
+      <canvas id="view" aria-label="Robot simulation. Drag to orbit and scroll to zoom."></canvas>
+      <nav id="modes" class="floating" aria-label="Simulation mode" hidden>
+        <button id="manual" aria-pressed="true"><i data-icon="pad"></i>Manual</button>
+        <button id="replay" aria-pressed="false"><i data-icon="replay"></i>Replay</button>
+        <button id="train" aria-pressed="false"><i data-icon="chart"></i>Train</button>
+      </nav>
+      <nav id="tabs" class="floating" aria-label="Morphology">
+        <button id="evolution" aria-pressed="true"><i data-icon="chart"></i>Evolution</button>
+        <button id="explorer" aria-pressed="false"><i data-icon="top"></i>Explorer</button>
+      </nav>
+      <div id="caption">
+        <b id="designName">Loading design…</b>
+        <span id="designSpec"></span>
+        <div id="liveGoal" hidden>
+          <strong id="liveScore"></strong>
+          <span id="routeStatus"></span>
+          <span id="direction"></span>
+          <span id="paceStatus"></span>
+        </div>
+      </div>
+      <button id="expand" class="floating" aria-label="Toggle fullscreen" title="Toggle fullscreen"><i data-icon="expand"></i></button>
+      <div id="target" hidden><i data-icon="target"></i>Target</div>
+      <div id="message" role="alert" hidden></div>
+      <div id="axes" aria-hidden="true"></div>
+      <div id="camera" class="floating">
+        <button id="follow" aria-pressed="true" title="Follow robot"><i data-icon="camera"></i>Follow</button>
+        <button id="overhead" aria-pressed="false" title="Top view"><i data-icon="top"></i>Top</button>
+        <span></span>
+        <button id="out" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+        <button id="in" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+        <button id="center" title="Reset camera" aria-label="Reset camera"><i data-icon="focus"></i></button>
+      </div>
+    </section>
+    <aside>
+      <section id="lab">
+        <h2>Body evolution</h2>
+        <p id="goalDescription"></p>
+        <form id="search">
+          <label class="field">Experiment<select id="runs"><option value="">New experiment</option></select></label>
+          <button id="fork" type="button" hidden>New goal from champion</button>
+          <div id="newGoal">
+            <label class="field">Start with<select id="source"></select></label>
+            <label class="field">Objective<select id="objective">
+              <option value="distance">Distance</option>
+              <option value="navigation">Navigation</option>
+              <option value="speed">Constant speed</option>
+              <option value="combined">Navigation + speed</option>
+            </select></label>
+            <label id="speedField" hidden>Target speed (m/s)<input type="number" id="pace" min=".01" max="10" step=".01" required value=".30"></label>
+            <div id="courseField" hidden>
+              <div class="picker"><select aria-label="Course" id="course"></select><button type="button" id="editCourse">Edit course</button></div>
+              <p id="courseLength"></p>
+            </div>
+          </div>
+          <div class="params">
+            <label>Generations<input id="count" type="number" required min="1" max="100" value="50"></label>
+            <label>Population<input id="population" type="number" required min="2" max="128" value="40"></label>
+          </div>
+          <label class="field" id="parentsField" hidden>Next generation
+            <select id="strategy">
+              <option value="best">Start from the best robot</option>
+              <option value="archive">Explore all body categories</option>
+            </select>
+          </label>
+          <button id="start" class="primary" disabled><i data-icon="play"></i><span>Start evolution</span></button>
+        </form>
+        <div id="working" hidden>
+          <p role="status" id="batch"></p>
+          <progress id="batchProgress"></progress>
+          <button id="stop">Cancel training</button>
+        </div>
+        <div id="history" hidden>
+          <p id="generationLabel"></p>
+          <div class="legend"><span>Best <b id="best"></b></span><span>Mean <b id="mean"></b></span></div>
+          <svg viewBox="0 0 260 64" id="trend" aria-label="Best and average fitness by generation">
+            <path d="M0 6H260 M0 32H260 M0 58H260" stroke="#dae1ed" stroke-dasharray="3 4"/>
+            <path id="meanLine" stroke="#ec7827" fill="none" stroke-width="2"/>
+            <path id="bestLine" stroke="#255fe9" fill="none" stroke-width="2"/>
+          </svg>
+          <button id="champion"></button>
+          <button id="browse"></button>
+        </div>
+      </section>
+      <section id="library" hidden>
+        <h2>Robot explorer</h2>
+        <p id="summary"></p>
+        <label class="field">Designs<select id="collection">
+          <option value="archive">Category champions</option>
+          <option value="generations">Generation winners</option>
+        </select></label>
+        <div id="designs"></div>
+        <details>
+          <summary>Block dimensions</summary>
+          <table><thead><tr><th>Block</th><th>X × Y × Z (cm)</th></tr></thead><tbody id="dimensions"></tbody></table>
+        </details>
+      </section>
+      <section class="telemetry">
+        <h2><i data-icon="pulse"></i>Telemetry</h2>
+        <div class="speed">
+          <div>Speed<strong><b id="speed">0.00</b> m/s</strong></div>
+          <div>Peak <span id="peak">0.00</span> m/s</div>
+        </div>
+        <svg id="graph" viewBox="0 0 280 60" preserveAspectRatio="none" aria-label="Speed over the last ten seconds">
+          <defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#3e77fc" stop-opacity=".25"/><stop offset="1" stop-color="#3e77fc" stop-opacity="0"/></linearGradient></defs>
+          <path d="M0 7H280 M0 31H280 M0 55H280" stroke="#dae1ed" stroke-dasharray="3 4"/>
+          <path id="area" fill="url(#fade)"/>
+          <path id="speedTarget" stroke="#ec7827" stroke-width="1.6" stroke-dasharray="6 4" fill="none"/>
+          <path id="line" fill="none" stroke="#326af6" stroke-width="2"/>
+          <circle id="tip" cx="276" cy="55" r="3.5" fill="#326af6"/>
+        </svg>
+        <dl>
+          <div><dt><i data-icon="route"></i>Path travelled</dt><dd><b id="path_distance">0.00</b> m</dd></div>
+          <div><dt><i data-icon="move"></i>Displacement</dt><dd><b id="displacement">0.00</b> m</dd></div>
+          <div id="remaining" hidden><dt><i data-icon="target"></i>To target</dt><dd><b id="distance_to_target">—</b> m</dd></div>
+          <div id="score" hidden><dt><i data-icon="chart"></i>Fitness</dt><dd><b id="fitness">—</b></dd></div>
+          <div id="bestEver" hidden><dt><i data-icon="chart"></i>Record</dt><dd><b id="record"></b></dd></div>
+      </dl>
+      </section>
+      <section id="controls" hidden>
+        <h2><i data-icon="pad"></i>Drive controls</h2>
+        <div id="keys">
+          <button data-key="ArrowUp" aria-label="Forward"><i data-icon="arrow"></i></button>
+          <button data-key="ArrowLeft" aria-label="Turn left"><i data-icon="arrow"></i></button>
+          <button data-key="ArrowDown" aria-label="Reverse"><i data-icon="arrow"></i></button>
+          <button data-key="ArrowRight" aria-label="Turn right"><i data-icon="arrow"></i></button>
+        </div>
+        <button data-key="Space" aria-label="Hold to open gripper">Space</button>
+        <p>Hold space to open gripper</p>
+      </section>
+      <section id="run" hidden>
+        <h2><i data-icon="chart"></i><span id="runTitle"></span></h2>
+        <form id="settings">
+          <label>Generations <input id="generations" type="number" min="1" max="100" value="10" required></label>
+          <p>Resume the latest population or start fresh if none exists. Completed runs are saved locally.</p>
+          <button class="primary">Start training</button>
+        </form>
+        <div id="details" hidden>
+          <p id="info"></p>
+          <progress id="progress"></progress>
+          <dl id="stats"></dl>
+          <button id="cancel">Cancel</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+  <dialog id="editor" aria-labelledby="courseTitle">
+    <h2 id="courseTitle">Course designer</h2>
+    <p>Click the grid to add a waypoint. Drag a point to move it. Each square is 1 m.</p>
+    <div class="editorLayout">
+      <div>
+        <svg id="map" viewBox="-240 -240 480 480" aria-label="Course in metres"></svg>
+        <div class="mapTools"><button id="farther" aria-label="Zoom out">−</button><button id="closer" aria-label="Zoom in">+</button><button id="clearCourse">Clear</button><span id="length"></span></div>
+      </div>
+      <div>
+        <label class="field">Course name<input id="courseName" maxlength="48" placeholder="My course"></label>
+        <div id="points"></div>
+      </div>
+    </div>
+    <p role="alert" id="courseError"></p>
+    <div class="mapTools"><button id="discard">Cancel</button><button id="use">Use once</button><button class="primary" id="saveCourse">Save course</button></div>
+  </dialog>
+</body>
+</html>

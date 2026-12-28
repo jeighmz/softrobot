@@ -5,13 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "softrobot"
 version = "1.2.3"
-description = "PyBullet R2D2 simulation with an evolutionary algorithm for locomotion control."
+description = "Evolving articulated robot bodies and locomotion controllers in PyBullet."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
 authors = [{ name = "James Slater" }]
 dependencies = [
     "pybullet",
+    "aiohttp>=3.10,<4",
     "numpy",
     "pandas",
     "matplotlib",
@@ -20,7 +21,7 @@ dependencies = [
 [project.urls]
 Homepage = "https://github.com/james-worx/softrobot"
 
-# The importable package (`r2d2`) lives under the pybullet/ directory.
+# The morphology and r2d2 packages live under the pybullet/ directory.
 [tool.setuptools]
 package-dir = { "" = "pybullet" }
 
