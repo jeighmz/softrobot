@@ -2,6 +2,19 @@
 
 <!-- version list -->
 
+## v1.3.0 (2026-12-28)
+
+### Chores
+
+- **dev**: Pin Ruff to the tested version
+  ([`0fdc6a5`](https://github.com/jeighmz/softrobot/commit/0fdc6a59493102fed99c483895ca2db5a310ff12))
+
+### Features
+
+- Evolve modular robot bodies and controllers in the browser
+  ([`33fbf33`](https://github.com/jeighmz/softrobot/commit/33fbf33f1b514cf09d15e30fcbef20a4ebf4b806))
+
+
 ## v1.2.3 (2026-06-30)
 
 ### Bug Fixes
