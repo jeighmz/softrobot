@@ -29,7 +29,7 @@ package-dir = { "" = "pybullet" }
 where = ["pybullet"]
 
 [project.optional-dependencies]
-dev = ["ruff", "pytest"]
+dev = ["ruff==0.15.20", "pytest"]
 
 [tool.ruff]
 target-version = "py39"
